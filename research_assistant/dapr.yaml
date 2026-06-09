@@ -1,0 +1,38 @@
+#
+# Multi-app run file. Start everything with:  dapr run -f .
+#
+# Three collaborating Dapr apps, each with its own daprd sidecar:
+#   - research-agent  : the web-search ResearchAgent (the one you call), :8001
+#   - docs-agent      : the InternalDocsAgent it delegates to over A2A, :8002
+#   - factcheck-agent : the FactCheckAgent that verifies the draft answer, :8003
+# research-agent discovers the other two via the shared registry (same team_name),
+# so there is no explicit target_app_id wiring between them.
+# The trigger (trigger.py) is run separately so you can fire tasks on demand.
+#
+version: 1
+common:
+  resourcesPath: ./resources
+  logLevel: info
+  appLogDestination: console
+  daprdLogDestination: console
+
+apps:
+  - appID: research-agent
+    appDirPath: ./
+    appPort: 8001
+    command: ["uv", "run", "python", "agent.py"]
+
+  # Callee in the agent-to-agent demo. Discovered by research-agent via the shared
+  # registry (same team_name), so no target_app_id wiring is needed. The workflow
+  # it registers (dapr.agents.InternalDocsAgent.workflow) is what research-agent invokes.
+  - appID: docs-agent
+    appDirPath: ./
+    appPort: 8002
+    command: ["uv", "run", "python", "docs_agent.py"]
+
+  # Verifies research-agent's draft before it finalizes. Also discovered via the
+  # shared registry; registers dapr.agents.FactCheckAgent.workflow.
+  - appID: factcheck-agent
+    appDirPath: ./
+    appPort: 8003
+    command: ["uv", "run", "python", "factcheck_agent.py"]

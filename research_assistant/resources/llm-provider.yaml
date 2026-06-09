@@ -1,0 +1,23 @@
+#
+# Dapr Conversation component → OpenAI.
+#
+# The LLM is configured here, NOT in Python. The agent only references the
+# component name ("llm-provider"), so you can swap providers (Azure OpenAI,
+# Ollama, Anthropic, ...) by editing this file with no code change.
+#
+# `envRef` reads the value from the daprd sidecar's environment. Make sure
+# OPENAI_API_KEY is exported before `dapr run` (the README shows how to source
+# it from .env).
+#
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: llm-provider
+spec:
+  type: conversation.openai
+  version: v1
+  metadata:
+    - name: key
+      envRef: OPENAI_API_KEY
+    - name: model
+      value: gpt-4o-mini

@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dapr Agents — Durable Agent: Learnings</title>
+<style>
+  :root {
+    --accent: #0d7d8c;        /* Dapr-ish teal */
+    --accent-dark: #095a66;
+    --accent-soft: #e6f3f5;
+    --ink: #1f2933;
+    --muted: #5b6770;
+    --line: #e3e8ec;
+    --code-bg: #f5f7f9;
+    --code-ink: #243b53;
+    --callout-bg: #f0f8fa;
+    --warn-bg: #fff7ed;
+    --warn-accent: #c2700a;
+    --page-bg: #fafbfc;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--page-bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+  }
+
+  /* Header */
+  header.doc {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+    color: #fff;
+    padding: 40px 0 34px;
+    margin-bottom: 8px;
+  }
+  header.doc .wrap { padding-bottom: 0; }
+  header.doc h1 {
+    margin: 0 0 6px;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  header.doc .subtitle {
+    margin: 0;
+    font-size: 1.05rem;
+    opacity: 0.92;
+    font-weight: 400;
+  }
+  header.doc .date {
+    margin-top: 14px;
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  /* Table of contents */
+  nav.toc {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 28px 0 40px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  nav.toc h2 {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    border: none;
+    padding: 0;
+  }
+  nav.toc ol {
+    margin: 0;
+    padding-left: 1.4em;
+    columns: 2;
+    column-gap: 36px;
+  }
+  nav.toc li { margin: 4px 0; break-inside: avoid; }
+  nav.toc a {
+    color: var(--accent-dark);
+    text-decoration: none;
+  }
+  nav.toc a:hover { text-decoration: underline; }
+
+  /* Headings */
+  h2 {
+    font-size: 1.4rem;
+    margin: 52px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--line);
+    scroll-margin-top: 20px;
+    letter-spacing: -0.01em;
+  }
+  h2 .num {
+    color: var(--accent);
+    font-weight: 700;
+    margin-right: 10px;
+  }
+  h3 {
+    font-size: 1.1rem;
+    margin: 30px 0 10px;
+    color: var(--accent-dark);
+  }
+
+  p { margin: 12px 0; }
+
+  a { color: var(--accent-dark); }
+
+  ul, ol { padding-left: 1.5em; }
+  li { margin: 6px 0; }
+
+  code {
+    font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.86em;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 1.5px 5px;
+    border-radius: 4px;
+  }
+
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 16px 0;
+    line-height: 1.5;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.84rem;
+    color: var(--code-ink);
+  }
+
+  /* Callouts */
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: var(--callout-bg);
+    padding: 14px 18px;
+    border-radius: 0 8px 8px 0;
+    margin: 20px 0;
+  }
+  .callout .label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .callout.warn {
+    border-left-color: var(--warn-accent);
+    background: var(--warn-bg);
+  }
+  .callout.warn .label { color: var(--warn-accent); }
+  .callout p:first-of-type { margin-top: 0; }
+  .callout p:last-child { margin-bottom: 0; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 0.92rem;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  caption {
+    caption-side: top;
+    text-align: left;
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-style: italic;
+    margin-bottom: 6px;
+  }
+  th {
+    background: var(--accent);
+    color: #fff;
+    text-align: left;
+    padding: 10px 12px;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+  td {
+    padding: 9px 12px;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+  }
+  tbody tr:nth-child(even) { background: #f7fafb; }
+  td code { font-size: 0.82em; }
+
+  /* Files list */
+  dl.files { margin: 16px 0; }
+  dl.files dt {
+    font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.86rem;
+    color: var(--code-ink);
+    font-weight: 600;
+    margin-top: 12px;
+  }
+  dl.files dd { margin: 2px 0 0 0; color: var(--ink); }
+
+  footer.doc {
+    margin-top: 64px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  hr.div {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 40px 0;
+  }
+</style>
+</head>
+<body>
+
+<header class="doc">
+  <div class="wrap">
+    <h1>Dapr Agents — Durable Agent: Learnings</h1>
+    <p class="subtitle">Knowledge capture from a working session building a durable Research Assistant agent</p>
+    <div class="date">2026-06-08</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <nav class="toc">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#s1">What we built</a></li>
+      <li><a href="#s2">Environment setup</a></li>
+      <li><a href="#s3">Core mental model</a></li>
+      <li><a href="#s4">Durability &amp; replay</a></li>
+      <li><a href="#s5">Retries: Dapr vs LLM-driven</a></li>
+      <li><a href="#s6">What the agent exposes</a></li>
+      <li><a href="#s7">Use-case framing</a></li>
+      <li><a href="#s8">Progress / "what's happening now"</a></li>
+      <li><a href="#s9">Tracking runs across crashes</a></li>
+      <li><a href="#s10">State backend: Redis vs Postgres</a></li>
+      <li><a href="#s11">Visualization: Diagrid Dashboard</a></li>
+      <li><a href="#s12">Comparison: Dapr vs Microsoft Agent Framework</a></li>
+      <li><a href="#s13">Agent-to-agent communication</a></li>
+      <li><a href="#s15">Multi-agent with the agent registry</a></li>
+      <li><a href="#s14">Gotchas &amp; notes</a></li>
+      <li><a href="#further">Further reading</a></li>
+    </ol>
+  </nav>
+
+  <!-- 1 -->
+  <section id="s1">
+    <h2><span class="num">1</span>What we built</h2>
+    <p>A durable <strong>"Research Assistant"</strong> agent demo using Dapr Agents (the Python framework), with the LLM set to OpenAI <code>gpt-4o-mini</code>, running locally on macOS with Docker. The project lives at <code>research_assistant/</code>.</p>
+    <dl class="files">
+      <dt>agent.py</dt>
+      <dd>A <code>DurableAgent</code> named <strong>ResearchAgent</strong> (role "Research Assistant"), served over HTTP on port 8001 via <code>AgentRunner().serve(agent, port=8001)</code>. Has a <code>before_llm_call</code> hook for progress.</dd>
+
+      <dt>tools.py</dt>
+      <dd>Two <code>@tool</code> functions: <code>web_search</code> (mock / deterministic, with a deliberate <code>await asyncio.sleep(8)</code> as the crash window for the durability demo, plus an optional <code>FAIL_RATE</code> env var to randomly raise errors) and <code>fetch_source</code> (mock). Both emit progress lines.</dd>
+
+      <dt>trigger.py</dt>
+      <dd>A plain HTTP client (uses <code>requests</code>): submits a task, tails a progress feed, and maintains a run ledger (<code>runs.jsonl</code>) with <code>--list</code> and <code>--check &lt;id&gt;</code> modes.</dd>
+
+      <dt>progress.py</dt>
+      <dd>A fail-safe Redis-backed progress side-channel (<code>notify</code> / <code>reset</code> / <code>drain</code>).</dd>
+
+      <dt>resources/llm-provider.yaml</dt>
+      <dd>Dapr Conversation component <code>conversation.openai</code>, model <code>gpt-4o-mini</code>, key supplied via <code>envRef: OPENAI_API_KEY</code>.</dd>
+
+      <dt>resources/agent-workflow.yaml</dt>
+      <dd>Redis state store with <code>actorStateStore: "true"</code> (durable execution state).</dd>
+
+      <dt>resources/agent-memory.yaml</dt>
+      <dd>Redis state store (conversation history).</dd>
+
+      <dt>dapr.yaml</dt>
+      <dd>Multi-app run file (<code>dapr run -f .</code>).</dd>
+    </dl>
+  </section>
+
+  <!-- 2 -->
+  <section id="s2">
+    <h2><span class="num">2</span>Environment setup (verified on the machine)</h2>
+    <ul>
+      <li>Dapr CLI <strong>1.17.1</strong> installed via Homebrew; <code>dapr init</code> provisioned Redis, placement, scheduler, and Zipkin as Docker containers.</li>
+      <li>A <strong>port conflict</strong> occurred: an existing <code>sre-agent-redis</code> held port 6379; resolved by stopping it then running <code>dapr uninstall --all &amp;&amp; dapr init</code>.</li>
+      <li><code>uv</code> pins the project to <strong>Python 3.13</strong> (<code>.python-version</code>) because dapr-agents requires Python <code>&gt;=3.11,&lt;3.14</code> and the system had 3.14.</li>
+      <li>OpenAI key lives in a gitignored <code>.env</code> (<code>chmod 600</code>).</li>
+    </ul>
+    <div class="callout warn">
+      <span class="label">Important — .env is not auto-loaded</span>
+      <p><code>.env</code> is <strong>NOT</strong> auto-loaded by <code>dapr run</code>. The daprd sidecar reads the key via <code>envRef</code>, so you must export the var into the sidecar's environment first:</p>
+      <pre><code>set -a; source .env; set +a
+dapr run -f .</code></pre>
+      <p>Alternatives: <code>export</code> it manually, or put the key directly in the component with <code>value:</code>.</p>
+    </div>
+    <p>Installed dapr-agents version is <strong>1.0.3</strong> (PyPI), which differs from the GitHub <code>main</code> branch examples.</p>
+    <div class="callout">
+      <span class="label">Gotcha</span>
+      <p><code>trigger_agent()</code> is bugged in 1.0.3 (<code>DaprWorkflowClient</code> does not support the context-manager protocol), so the demo uses the HTTP API instead.</p>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="s3">
+    <h2><span class="num">3</span>Core mental model</h2>
+    <div class="callout">
+      <span class="label">Key insight</span>
+      <p>A <code>DurableAgent</code> is essentially a <strong>Dapr Workflow</strong> whose activities are <code>call_llm</code> and <code>run_tool</code>. <em>"A DurableAgent is a reliable background job that happens to think with an LLM."</em></p>
+      <p>Strip away the agent-specific workflow body and REST shapes, and what remains — durability, retries, replay, run / status / terminate / purge — is generic Dapr Workflow.</p>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="s4">
+    <h2><span class="num">4</span>Durability &amp; replay (verified)</h2>
+    <ul>
+      <li><strong>Event-sourced replay:</strong> on resume after a crash, the workflow function re-runs from the top, but completed <code>call_activity</code> calls return their <strong>RECORDED</strong> result from history instead of re-executing.</li>
+      <li><strong>Verified live:</strong> submitted a task, killed the process ~2s into the 8s <code>web_search</code>, restarted — the <strong>SAME</strong> workflow instance resumed RUNNING → COMPLETED and returned a cited answer. No new instance, no lost work.</li>
+    </ul>
+    <table>
+      <caption>Boundary rule — what gets replayed vs re-run</caption>
+      <thead>
+        <tr><th>Activity state at crash</th><th>Behaviour on resume</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Completed activity (result checkpointed)</td><td>Replayed from history, <strong>NOT</strong> re-run</td></tr>
+        <tr><td>In-flight activity (running at crash, result not yet recorded)</td><td>Re-executed (at-least-once)</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Consequences:</strong> make activities <em>idempotent</em>; keep workflow / orchestrator code <em>deterministic</em> (no <code>random</code> / <code>datetime.now</code> / direct I/O in the orchestrator) — which is why all real work lives in activities.</p>
+  </section>
+
+  <!-- 5 -->
+  <section id="s5">
+    <h2><span class="num">5</span>Retries: Dapr policy vs LLM-driven</h2>
+    <div class="callout warn">
+      <span class="label">Important — a key correction</span>
+      <p>The Dapr <code>WorkflowRetryPolicy</code> only fires when an activity <strong>RAISES</strong> an unhandled exception. A flaky <em>tool</em> is retried by the <strong>LLM</strong>, not by the Dapr retry policy.</p>
+    </div>
+    <p><code>DurableAgent</code> has a default <code>WorkflowRetryPolicy</code>: <code>max_attempts=3</code>, <code>initial_backoff_seconds=5</code>, <code>max_backoff_seconds=30</code>, <code>backoff_multiplier=1.5</code>. It is attached to every workflow activity via <code>ctx.call_activity(..., retry_policy=...)</code>.</p>
+
+    <h3>Where the Dapr retry policy IS used</h3>
+    <ul>
+      <li>The LLM call (<code>call_llm</code> raises on transient provider errors → retried with 5s → 7.5s backoff).</li>
+      <li>State-store read/write failures.</li>
+      <li>Orchestration-step activities.</li>
+      <li>Bad tool plumbing (invalid JSON args).</li>
+    </ul>
+    <p>Plus: durable crash-recovery replay is separate and always applies.</p>
+
+    <h3>Where the Dapr retry policy does NOT fire</h3>
+    <p>It does <strong>not</strong> fire for tool business-logic errors. Source confirmed: the <code>run_tool</code> activity wraps tool execution in <code>try/except</code> and <strong>RETURNS</strong> the error as a normal <code>ToolMessage</code> (so the activity <em>succeeds</em>). Its docstring:</p>
+    <blockquote><p><em>"always returns a ToolMessage even if tool execution itself fails ... maintaining proper conversation history."</em></p></blockquote>
+    <p>Therefore a flaky tool is retried by the <strong>LLM</strong> (the reasoning loop re-issues the tool call — a NEW <code>tool_call_id</code> each time, immediately, NO backoff). Verified with <code>FAIL_RATE=0.5</code>: the tool ran 3 times (2 fails, 1 success), three distinct Call Ids, immediate retries, ~9s total (no 5s/7.5s backoff).</p>
+
+    <table>
+      <caption>Who retries what</caption>
+      <thead>
+        <tr><th>Failure</th><th>Who retries</th><th>Backoff?</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>LLM / provider call</td><td>Dapr <code>retry_policy</code></td><td>Yes</td></tr>
+        <tr><td>State store op</td><td>Dapr <code>retry_policy</code></td><td>Yes</td></tr>
+        <tr><td>Process crash mid-run</td><td>Dapr durable replay (resumes)</td><td>n/a</td></tr>
+        <tr><td>Tool business-logic error</td><td>The LLM</td><td>No (immediate)</td></tr>
+      </tbody>
+    </table>
+
+    <p>A tool call <strong>IS</strong> automatically a workflow activity (<code>run_tool</code>, with retry_policy attached) and gets durable checkpointing + crash recovery — but a tool <em>ERROR</em> is deliberately NOT turned into an activity failure.</p>
+
+    <div class="callout">
+      <span class="label">Benign warning</span>
+      <p>The <code>DaprBuiltInActorNotFoundRetries ... Retrying in 1s</code> warning is the runtime's internal actor-location retry (~1s fixed), benign, self-resolves (<em>"Recovered ... after 3 attempts"</em>); unrelated to the workflow retry policy. It can appear from leftover scheduler reminders after hard kills; a <code>dapr uninstall --all &amp;&amp; dapr init</code> clears it.</p>
+    </div>
+
+    <div class="callout">
+      <span class="label">Note — no tenacity needed</span>
+      <p>No <code>tenacity</code> needed for infrastructure reliability — Dapr's durable execution + activity retry policy cover LLM / state / crash failures automatically. <code>tenacity</code> (or in-tool retry) is only relevant if you want exponential backoff on a tool's <strong>OWN</strong> transient errors before the LLM sees them.</p>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section id="s6">
+    <h2><span class="num">6</span>What the agent exposes (HTTP on :8001)</h2>
+    <table>
+      <caption>Routes from the live OpenAPI</caption>
+      <thead>
+        <tr><th>Method &amp; path</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>POST /agent/run</code></td><td>Submit a task, returns <code>instance_id</code> (async durable workflow)</td></tr>
+        <tr><td><code>GET /agent/instances/{instance_id}</code></td><td>Poll status / result</td></tr>
+        <tr><td><code>POST /agent/instances/{instance_id}/terminate</code></td><td>Stop a run</td></tr>
+        <tr><td><code>POST /agent/instances/{instance_id}/purge</code></td><td>Delete instance state</td></tr>
+        <tr><td><code>GET /hitl/approvals</code></td><td>List pending human-in-the-loop approvals</td></tr>
+        <tr><td><code>POST /hitl/approvals/{approval_request_id}/respond</code></td><td>Submit an approval decision</td></tr>
+      </tbody>
+    </table>
+    <p>Two processes start with <code>dapr run</code>:</p>
+    <ul>
+      <li>Your <strong>FastAPI app</strong> on :8001 (what you call).</li>
+      <li>The <strong>daprd sidecar</strong> on random ports (Dapr building-block APIs: Workflow management, state, Conversation/OpenAI, pub/sub — plumbing the framework uses).</li>
+    </ul>
+    <p><code>runner.serve()</code> exposes HTTP; <code>runner.workflow()</code> exposes none (trigger via Workflow API only). Note that run / status / terminate / purge map ~1:1 onto Dapr's generic Workflow management API. The agent layer adds: the workflow body (LLM + tools loop), task-in / message-out semantics, HITL, and the REST wrapper.</p>
+  </section>
+
+  <!-- 7 -->
+  <section id="s7">
+    <h2><span class="num">7</span>Use-case framing</h2>
+    <div class="callout">
+      <span class="label">When to reach for a durable agent</span>
+      <p>Durable agents are for <strong>asynchronous, long-lived, must-not-lose-progress BACKGROUND work</strong> — fire-and-come-back-later — NOT interactive token-streaming chat.</p>
+    </div>
+    <p><strong>Good fits:</strong> long research / ETL jobs, order / ticket processing, approval workflows that wait on a human for hours or days, multi-agent pipelines, anything that must survive a deploy or crash.</p>
+    <p><strong>Poor fits:</strong> interactive chat with live token streaming, low-latency Q&amp;A.</p>
+    <p>The progress feed and dashboard are about <strong>OBSERVABILITY</strong> of background runs.</p>
+  </section>
+
+  <!-- 8 -->
+  <section id="s8">
+    <h2><span class="num">8</span>Progress / "what's happening now"</h2>
+    <ul>
+      <li>The durable HTTP agent does <strong>not</strong> natively stream step/token progress to the client; it returns an <code>instance_id</code> and you poll. (Token streaming exists at the LLM-client layer but isn't surfaced by the durable agent.)</li>
+      <li>Built a <strong>progress side-channel</strong>: tools emit lines like <code>🔍 Searching the web…</code>, <code>📄 Reading source…</code> from <strong>INSIDE</strong> the tools (they run in an activity, executed once per real run), and a <code>before_llm_call</code> hook emits <code>🧠 Thinking…</code>. These push to a Redis list; <code>trigger.py</code> drains and prints them live.</li>
+    </ul>
+    <div class="callout">
+      <span class="label">Why not before_tool_call</span>
+      <p>We <strong>deliberately avoided</strong> <code>before_tool_call</code> for I/O because it runs in the <strong>ORCHESTRATOR</strong>, which replays on every checkpoint (it would duplicate the progress lines). All I/O-bound progress emission lives inside the tools (activities), which run exactly once per real execution.</p>
+    </div>
+    <p>This is <strong>demo-grade</strong> (a single global feed = one active run at a time). The clean production pattern: a per-instance Dapr pub/sub topic keyed by <code>instance_id</code>, streamed to the client via SSE.</p>
+    <div class="callout">
+      <span class="label">Validation</span>
+      <p>Microsoft's own "Durable Task extension for Microsoft Agent Framework" docs recommend the SAME pattern — <em>"Streaming is supported through response callbacks, for example pushing tokens to a Redis Stream"</em> — because durable entities are inherently request/response. So the Redis side-channel is architectural, not a hack.</p>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section id="s9">
+    <h2><span class="num">9</span>Tracking runs across crashes (the ledger)</h2>
+    <ul>
+      <li>The <code>instance_id</code> is the durable handle; the workflow's record lives in Redis regardless, but the <strong>CLIENT</strong> must remember the id.</li>
+      <li>The stock HTTP <code>/agent/run</code> always generates a server-side UUID — you cannot supply your own <code>instance_id</code> via the built-in route. Confirmed: the handler calls <code>self.run(...)</code> without passing one; the lower level does <code>chosen_id = instance_id or uuid.uuid4().hex</code>.</li>
+      <li>There is <strong>no native "list all instances" API</strong> in dapr-agents or Dapr core.</li>
+    </ul>
+    <table>
+      <caption>Solutions for tracking runs</caption>
+      <thead>
+        <tr><th>#</th><th>Approach</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>Client-side ledger</td>
+          <td>Persist <code>{instance_id, question, submitted_at}</code> to <code>runs.jsonl</code> at submit time, before polling, so it survives a client crash. <strong>IMPLEMENTED</strong>, with <code>--list</code> and <code>--check &lt;id&gt;</code>.</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>Business-key instance_id for idempotency</td>
+          <td>Needs a small custom handler since the stock route doesn't expose it.</td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>Enumerate after the fact from the store</td>
+          <td>Via the Diagrid dashboard <code>/workflows</code> API (reads Redis) or by reading Redis keys directly — the recovery hatch.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout warn">
+      <span class="label">Caveat</span>
+      <p>The ledger is per-client / per-machine; for teams, use a shared store or the dashboard / Redis as the source of truth.</p>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section id="s10">
+    <h2><span class="num">10</span>State backend: Redis vs Postgres</h2>
+    <ul>
+      <li>Redis is just <code>dapr init</code>'s default; nothing in the agent code is Redis-specific (it's the Dapr state-store abstraction).</li>
+      <li><strong>Postgres works as a drop-in:</strong> use <code>state.postgresql</code> <strong>v2</strong> with <code>actorStateStore: "true"</code> for the workflow store (v2 supports the ETags / transactions that actors and workflows require); the conversation-memory store needs no <code>actorStateStore</code>.</li>
+      <li>Give each store its own <code>tableName</code> if sharing one database.</li>
+      <li>The scheduler (workflow reminders) uses embedded etcd regardless, so swapping the state store doesn't affect it.</li>
+      <li>Don't pollute another project's DB — use a dedicated database / container.</li>
+    </ul>
+  </section>
+
+  <!-- 11 -->
+  <section id="s11">
+    <h2><span class="num">11</span>Visualization: Diagrid Dashboard</h2>
+    <p>A local read-only container:</p>
+    <pre><code>docker run -d --name diagrid-dashboard -p 8080:8080 \
+  ghcr.io/diagridio/diagrid-dashboard:latest</code></pre>
+    <p>Opens at <a href="http://localhost:8080">http://localhost:8080</a>. Auto-connects to the default Dapr Redis state store (logs: <em>"trying docker internal network"</em>).</p>
+    <ul>
+      <li>Shows workflow / durable-agent instances; click an instance ID to drill into execution history (the <code>web_search</code> → <code>fetch_source</code> → <code>call_llm</code> steps), inputs, outputs.</li>
+      <li>API: <code>/workflows</code> (lists all instances with status / input / output) and <code>/workflowexecutions/{appId}/{instanceId}</code>.</li>
+      <li>For a custom (e.g. Postgres) state store, mount the component file and set the <code>COMPONENT_FILE</code> env.</li>
+    </ul>
+    <h3>Other tools in the space</h3>
+    <ul>
+      <li><code>dapr dashboard</code> — apps / components, not workflow internals.</li>
+      <li>Zipkin at :9411 — traces, started by <code>dapr init</code>.</li>
+      <li>Diagrid Conductor — separate SaaS / K8s ops product (topology + metrics, not local agent inspection).</li>
+    </ul>
+  </section>
+
+  <!-- 12 -->
+  <section id="s12">
+    <h2><span class="num">12</span>Comparison: Dapr Agents vs Microsoft's Durable Task extension</h2>
+    <div class="callout">
+      <span class="label">Key insight</span>
+      <p>They are the <strong>same concept on the same engine family</strong> (Durable Task Framework lineage). Dapr Workflow runs <code>durabletask-go</code> inside the Dapr sidecar; Microsoft's extension uses the Durable Task Scheduler (DTS) via the <code>durabletask</code> SDK. Identical replay semantics (<em>"completed agent calls aren't re-executed on recovery"</em>).</p>
+    </div>
+
+    <table>
+      <caption>Near-identical auto endpoints</caption>
+      <thead>
+        <tr><th>Microsoft</th><th>This demo (Dapr Agents)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>POST /api/workflows/{name}/run</code></td><td><code>/agent/run</code></td></tr>
+        <tr><td><code>GET /api/workflows/{name}/status/{id}</code></td><td><code>/agent/instances/{id}</code></td></tr>
+        <tr><td><code>POST /api/workflows/{name}/respond/{id}</code></td><td><code>/hitl/approvals/{id}/respond</code></td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>Streaming:</strong> Microsoft's docs explicitly say durable agents are request/response and recommend pushing tokens to a Redis Stream for client consumption — the same side-channel we built.</p>
+
+    <table>
+      <caption>Differences</caption>
+      <thead>
+        <tr><th>Dimension</th><th>Dapr Agents</th><th>Microsoft Agent Framework (Durable Task ext.)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Engine</td><td>durabletask in sidecar, actor-based</td><td>Durable Task Scheduler (managed Azure svc or local emulator), entity-based</td></tr>
+        <tr><td>State</td><td>Pluggable OSS state stores (Redis / Postgres / Cosmos)</td><td>DTS-managed state (1 MB max session)</td></tr>
+        <tr><td>Portability</td><td>Cloud-agnostic / polyglot</td><td>Azure-centric (Functions Flex Consumption, scale-to-zero during HITL waits)</td></tr>
+        <tr><td>Workflow model</td><td>LLM + tools loop</td><td>Richer declarative graph model (<code>WorkflowBuilder</code>: fan-out/in, switch-case, <code>RequestPort</code> HITL)</td></tr>
+        <tr><td>Session lifetime</td><td>—</td><td>Built-in session TTL (14-day default)</td></tr>
+        <tr><td>Dashboard</td><td>Diagrid Dashboard</td><td>DTS dashboard</td></tr>
+      </tbody>
+    </table>
+
+    <p>Source: <a href="https://learn.microsoft.com/en-us/azure/durable-task/sdks/durable-agents-microsoft-agent-framework">learn.microsoft.com/en-us/azure/durable-task/sdks/durable-agents-microsoft-agent-framework</a></p>
+  </section>
+
+  <!-- 13 -->
+  <section id="s13">
+    <h2><span class="num">13</span>Agent-to-agent (A2A) communication</h2>
+    <p>
+      Extended the demo so the web-search <code>ResearchAgent</code> (:8001) delegates company-specific
+      questions to a second durable agent, <code>InternalDocsAgent</code> (:8002, appID <code>docs-agent</code>),
+      whose tools search a <em>mocked</em> internal wiki (<code>docs_tools.py</code>). The two run as separate
+      Dapr apps under one <code>dapr run -f .</code>.
+    </p>
+
+    <div class="callout">
+      <span class="label">Two models, two building blocks</span>
+      <p>Dapr Agents has <strong>two distinct</strong> A2A mechanisms, and they ride on <em>different</em>
+      Dapr building blocks. The demo uses the first; knowing which is which is the whole lesson.</p>
+    </div>
+
+    <h3>Model A — direct invocation ("agent as a tool")</h3>
+    <p>
+      One agent calls another and <strong>blocks for a return value</strong>. The callee's own durable
+      workflow runs as a <strong>child workflow</strong> of the caller's. Wiring is two lines — build the
+      tool, add it to <code>tools=[…]</code>:
+    </p>
+<pre><code>from dapr_agents.tool.workflow import agent_to_tool
+
+internal_docs_agent = agent_to_tool(
+    "InternalDocsAgent",                       # must equal the callee's DurableAgent(name=…)
+    "Consult the company's INTERNAL docs …",   # description the caller's LLM sees
+    target_app_id="docs-agent",                # must equal the callee's appID in dapr.yaml
+)
+# tools=[web_search, fetch_source, internal_docs_agent]</code></pre>
+    <p>Under the hood the LLM's tool call becomes:</p>
+<pre><code>ctx.call_child_workflow(
+    workflow="dapr.agents.InternalDocsAgent.workflow",  # derived from the agent NAME
+    input={"task": "&lt;the question&gt;"},
+    app_id="docs-agent")                                # omit → in-process, same app</code></pre>
+    <p>Three entry points, all in <code>dapr_agents</code>: <code>agent_to_tool()</code> (build-time tool),
+      <code>call_agent(ctx, …)</code> (yield inside a custom workflow), and <code>trigger_agent()</code>
+      (fire-from-outside — <strong>bugged in 1.0.3</strong>, same <code>DaprWorkflowClient</code> context-manager
+      issue as elsewhere).</p>
+
+    <h3>Model B — event-driven (pub/sub + orchestrator)</h3>
+    <p>
+      A <em>team of peers</em> with no fixed caller. Each agent gets an <code>AgentPubSubConfig</code>
+      (its own topic + a shared broadcast topic) and subscribes; one agent runs as an orchestrator
+      (<code>execution.orchestration_mode = ROUNDROBIN | RANDOM | AGENT</code>) that <strong>publishes</strong>
+      a <code>TriggerAction</code> to the next agent's topic and broadcasts fan out to the team. This is
+      Dapr's "Fellowship" example (<code>04-multi-agent-workflows</code>).
+    </p>
+
+    <div class="callout">
+      <span class="label">Key insight — what actually carries the message</span>
+      <p><strong>Model A does NOT use pub/sub.</strong> It travels over the <strong>Dapr Workflow gRPC API</strong>,
+      which is built on Dapr <strong>actors</strong> + the <strong>placement</strong> and <strong>scheduler</strong>
+      services (hence <code>actorStateStore: "true"</code>). Cross-app routing is a
+      <code>TaskRouter{sourceAppID, targetAppID}</code> on the durabletask gRPC request: the SDK calls its
+      <em>local</em> daprd, which forwards to the target app's sidecar. Pub/sub is Model B's transport.
+      Either way agents talk <strong>sidecar-to-sidecar</strong>, never Python-process to Python-process.</p>
+    </div>
+
+    <table>
+      <caption>The two A2A models compared</caption>
+      <thead>
+        <tr><th>Dimension</th><th>Model A — agent as a tool (this demo)</th><th>Model B — orchestrator</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Building block</td><td>Dapr <strong>Workflow</strong> (gRPC + actors + placement/scheduler)</td><td>Dapr <strong>Pub/Sub</strong></td></tr>
+        <tr><td>Shape</td><td>Caller → callee, <strong>blocks for a return value</strong></td><td>Publish to a topic; subscribers react; broadcast fans out</td></tr>
+        <tr><td>Routing key</td><td><code>targetAppID</code> on the workflow <code>TaskRouter</code></td><td>topic name (<code>agent_topic</code> / <code>broadcast_topic</code>)</td></tr>
+        <tr><td>Component needed</td><td><code>agent-workflow</code> store (<code>actorStateStore=true</code>)</td><td>a <code>pubsub</code> component</td></tr>
+        <tr><td>Reply</td><td>Yes — child-workflow result</td><td>No — orchestrator decides the next turn</td></tr>
+        <tr><td>Durable / replayable</td><td>Yes (child run is journaled end-to-end)</td><td>Yes (each agent's run is its own workflow)</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Wiring contract — what has to line up (no glue code)</h3>
+    <p>The code change really is just <code>agent_to_tool</code> + the <code>tools</code> list. "No wiring"
+      holds only because three things <em>match</em> — they're conventions, not imports:</p>
+    <ul>
+      <li><strong>Agent name ↔ workflow id.</strong> <code>DurableAgent(name="InternalDocsAgent")</code> registers
+        <code>dapr.agents.InternalDocsAgent.workflow</code>; <code>agent_to_tool("InternalDocsAgent")</code> derives
+        that same id. Coupled by a <strong>string</strong>; drift → <code>OrchestratorNotRegisteredError</code>.</li>
+      <li><strong><code>target_app_id</code> ↔ appID</strong> in <code>dapr.yaml</code> (<code>docs-agent</code>).</li>
+      <li><strong>Both apps running</strong> so both sidecars + placement + scheduler are up (<code>dapr run -f .</code>).</li>
+      <li><strong>(Prod only) access control</strong> — locally Dapr permits app-to-app calls by default; a locked-down
+        cluster needs a policy allowing <code>research-agent → docs-agent</code>.</li>
+    </ul>
+    <p>Alternative to hardcoding <code>target_app_id</code>: give both agents a shared
+      <code>AgentRegistryConfig(store=…, team_name=…)</code> and peers are auto-discovered by name (the registry,
+      a Dapr state store, resolves name → appID at workflow start). The explicit form above was the smaller
+      change for a two-agent demo; we <strong>later migrated to the registry</strong> and added a third agent as a
+      drop-in — see <a href="#s15">§15</a>.</p>
+
+    <h3>Naming convention (a DurableAgent registers a family of workflows)</h3>
+    <ul>
+      <li><code>dapr.agents.&lt;name&gt;.workflow</code> — primary agent workflow (what Model A calls)</li>
+      <li><code>dapr.agents.&lt;name&gt;.broadcast</code> — fan-out handler (Model B)</li>
+      <li><code>dapr.agents.&lt;name&gt;.orchestration</code> — multi-agent coordination (Model B)</li>
+      <li><code>dapr.agents.&lt;name&gt;.trigger</code> — caller-side trigger wrapper</li>
+    </ul>
+
+    <div class="callout">
+      <span class="label">Observability note</span>
+      <p>The delegated agent's progress lines (<code>🏢 [InternalDocs] …</code>) appear interleaved with the
+      caller's web-search lines in the same Redis feed — the child agent narrating from inside the parent's run.
+      Fine for the single-feed demo; production would key progress per workflow instance.</p>
+    </div>
+  </section>
+
+  <!-- 15 -->
+  <section id="s15">
+    <h2><span class="num">15</span>Multi-agent with the agent registry</h2>
+    <p>
+      We evolved the two-agent demo from the <strong>explicit</strong> wiring of <a href="#s13">§13</a>
+      (<code>agent_to_tool(target_app_id="docs-agent")</code> in <code>tools=[…]</code>) into a
+      <strong>registry-driven team</strong>: each <code>DurableAgent</code> joins a shared registry, and
+      peers are <strong>auto-discovered as tools</strong> at the start of every run. Then we added a
+      <strong>third</strong> agent (a <code>FactCheckAgent</code>) as a pure drop-in to prove the payoff.
+    </p>
+
+    <div class="callout">
+      <span class="label">Key insight — the payoff</span>
+      <p>With a shared registry, <strong>"add an agent" = define the agent with the same <code>team_name</code>
+      + an entry in <code>dapr.yaml</code></strong>. The caller discovers it at the next run. <em>Zero
+      caller-side code</em> — no <code>agent_to_tool</code>, no <code>target_app_id</code>, no
+      <code>tools=[peer]</code> entry. This is the reason to prefer the registry once you have more than two
+      agents.</p>
+    </div>
+
+    <h3>How it wires (per agent)</h3>
+    <p>Every agent gets the same registry config; the only thing that links them is the shared store +
+      identical <code>team_name</code>:</p>
+<pre><code>from dapr_agents.agents.configs import AgentRegistryConfig
+from dapr_agents.storage.daprstores.stateservice import StateStoreService
+
+DurableAgent(
+    name="FactCheckAgent",
+    role="Research Fact-Checker",
+    goal="Verify a draft answer against its cited sources…",  # ← becomes the tool description peers see
+    tools=[…],                                                # only this agent's OWN tools
+    registry=AgentRegistryConfig(
+        store=StateStoreService(store_name="agentregistrystore"),
+        team_name="research-team",                            # SAME string in every agent
+    ),
+    …
+)</code></pre>
+
+    <h3>What happens at runtime</h3>
+    <ul>
+      <li><strong>Registration</strong> happens in <code>DurableAgent.__init__</code>: each agent writes its
+        metadata (<code>name</code>, <code>role</code>, <code>goal</code>, <code>appid</code>,
+        <code>workflow_name</code>) to the shared store under the team, plus a team <code>_index</code> key.</li>
+      <li><strong>Discovery</strong> happens at workflow start: if <code>registry</code> is set, the workflow
+        runs a <code>load_tools</code> activity that reads the team index and registers every peer as an
+        <code>AgentWorkflowTool</code> in the live <code>tool_executor</code> — so the LLM sees it as a callable
+        function for that run.</li>
+      <li>The peer's <strong>tool description is derived from <code>role</code> + <code>goal</code></strong>
+        (<code>f"{role}. Goal: {goal}"</code>), so a discoverable agent should set a meaningful <code>goal</code>
+        — otherwise the caller's LLM gets a thin description and may not know when to delegate.</li>
+      <li><strong>Dispatch is unchanged from Model A:</strong> <code>load_tools</code> builds the tool with the
+        registered <code>appid</code> + <code>workflow_name</code>, so the call still becomes a cross-app
+        <code>call_child_workflow</code>. The registry only removes the hardcoding — the transport is the same
+        durable, sidecar-to-sidecar workflow hop.</li>
+    </ul>
+
+    <div class="callout warn">
+      <span class="label">The one gotcha that breaks everything — <code>keyPrefix: none</code></span>
+      <p>Dapr's Redis state store defaults to <code>keyPrefix: appid</code>, which prefixes every key with the
+      <em>calling app's ID</em>. That is correct for the <strong>private</strong> stores
+      (<code>agent-workflow</code>, <code>agent-memory</code> — each agent's state must stay isolated), but it is
+      <strong>fatal for the shared registry</strong>: each agent gets its own private index and <strong>never
+      discovers its peers</strong>. The failure is silent — the peer tool simply never appears, so the caller
+      just doesn't delegate.</p>
+      <p>Observed directly in Redis (two separate indexes):</p>
+<pre><code>research-agent||agents:research-team:_index  ->  {'agents': ['ResearchAgent']}
+docs-agent||agents:research-team:_index      ->  {'agents': ['InternalDocsAgent']}</code></pre>
+      <p>Fix — set <code>keyPrefix: none</code> on the <strong>registry component only</strong> so the keyspace is
+      global and shared (the private stores keep the default per-app prefix):</p>
+<pre><code>spec:
+  type: state.redis
+  metadata:
+    - name: keyPrefix
+      value: none      # all agents read/write ONE agents:&lt;team&gt;:_index</code></pre>
+    </div>
+
+    <h3>The third agent — a drop-in (proof of the payoff)</h3>
+    <p>
+      <code>FactCheckAgent</code> (:8003, appID <code>factcheck-agent</code>) verifies the
+      <code>ResearchAgent</code>'s draft before it finalizes. It has its <em>own</em> retrieval tools (web
+      <strong>and</strong> the internal-docs tools) so it independently re-reads each cited source rather than
+      trusting the draft, and returns per-claim verdicts ending in <code>VERDICT: PASS</code> /
+      <code>VERDICT: REVISE</code>. ResearchAgent's instructions were updated to <em>draft → fact-check →
+      finalize</em>. Adding it required <strong>only</strong> a new agent file (same registry config) and a
+      <code>dapr.yaml</code> entry — the ResearchAgent discovered it with no change to its tool list.
+    </p>
+
+    <table>
+      <caption>Explicit wiring (§13) vs registry auto-discovery (this section)</caption>
+      <thead>
+        <tr><th>Dimension</th><th>Explicit — <code>agent_to_tool</code></th><th>Registry — <code>AgentRegistryConfig</code></th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Caller-side code per peer</td><td><code>agent_to_tool(…, target_app_id)</code> + add to <code>tools=[…]</code></td><td>None — discovered at run start</td></tr>
+        <tr><td>How target is found</td><td>Hardcoded <code>target_app_id</code> + name</td><td>Looked up from shared store by <code>team_name</code></td></tr>
+        <tr><td>Tool description</td><td>Written by hand at the call site</td><td>Auto-derived from peer's <code>role</code> + <code>goal</code></td></tr>
+        <tr><td>Adding the Nth agent</td><td>Edit every caller that should reach it</td><td>Define agent + <code>dapr.yaml</code> entry; done</td></tr>
+        <tr><td>Extra infra</td><td>None</td><td>One shared state store with <code>keyPrefix: none</code></td></tr>
+        <tr><td>Transport / dispatch</td><td colspan="2">Identical — cross-app durable <code>call_child_workflow</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <span class="label">Notes worth keeping</span>
+      <p><strong>Discovery is bidirectional.</strong> Registration and discovery are both gated on
+      <code>registry</code>, so <em>every</em> agent discovers <em>every</em> peer (the fact-checker also sees the
+      research and docs agents as tools). Their instructions keep them focused; there is no way to register without
+      also discovering.</p>
+      <p><strong>Registration needs the sidecar up</strong> (it runs in <code>__init__</code> and talks to daprd),
+      so a standalone <code>build_agent()</code> import-check hangs on a <code>healthz/outbound</code> retry loop —
+      verify code with <code>python -m py_compile</code>, and test behaviour only under <code>dapr run -f .</code>.</p>
+      <p><strong>In tracing, the registry is visible:</strong> the <code>activity||dapr.agents.&lt;agent&gt;.load_tools</code>
+      span <em>is</em> the discovery step, and the discovered peer's whole workflow nests under the caller's
+      <code>run_tool</code> span — the full three-agent run shows up as one connected Zipkin trace.</p>
+    </div>
+  </section>
+
+  <!-- 14 -->
+  <section id="s14">
+    <h2><span class="num">14</span>Gotchas &amp; notes</h2>
+    <ul>
+      <li>dapr-agents <strong>1.0.3</strong> PyPI ≠ GitHub <code>main</code> examples; <code>trigger_agent()</code> bugged in 1.0.3 → used HTTP.</li>
+      <li>Python <strong>3.14 unsupported</strong> (need 3.11–3.13; pin via <code>uv</code>).</li>
+      <li><code>.env</code> not auto-read by <code>dapr run</code>; source it so the sidecar's <code>envRef</code> resolves.</li>
+      <li><strong>Clean shutdown:</strong> <code>dapr stop -f dapr.yaml</code>; a hard Ctrl-C can orphan the <code>uv</code>-spawned Python child and hold port 8001 ("8001 in use") → <code>pkill -f agent.py</code>.</li>
+      <li><strong>Shared registry store needs <code>keyPrefix: none</code></strong> or agents never discover each other (the default per-app prefix isolates the index) — see <a href="#s15">§15</a>.</li>
+      <li><strong>Don't import-check agents standalone</strong> — <code>build_agent()</code> registers in <code>__init__</code> and hangs on a sidecar <code>healthz</code> retry with no daprd; use <code>python -m py_compile</code>.</li>
+    </ul>
+    <div class="callout warn">
+      <span class="label">Security reminder</span>
+      <p>An OpenAI API key was pasted in plaintext during the session — <strong>rotate it</strong>. The key now lives only in a gitignored <code>.env</code>.</p>
+    </div>
+  </section>
+
+  <hr class="div">
+
+  <!-- Further reading -->
+  <section id="further">
+    <h2>Further reading</h2>
+    <ul>
+      <li><a href="https://docs.dapr.io/developing-ai/dapr-agents/">Dapr Agents docs</a></li>
+      <li><a href="https://docs.diagrid.io/develop/diagrid-dashboard/">Diagrid Dashboard docs</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/azure/durable-task/sdks/durable-agents-microsoft-agent-framework">Microsoft — Durable Task extension for Microsoft Agent Framework</a></li>
+    </ul>
+  </section>
+
+  <footer class="doc">
+    Dapr Agents — Durable Agent: Learnings · Captured 2026-06-08 · Updated 2026-06-09 (§15 agent registry) · Self-contained reference, renders offline.
+  </footer>
+
+</div>
+
+</body>
+</html>

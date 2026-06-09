@@ -1,0 +1,21 @@
+#
+# Redis state store for the agent's DURABLE EXECUTION STATE.
+#
+# This is what makes the agent durable: every step of the workflow (LLM turns,
+# tool calls and their results) is checkpointed here. actorStateStore=true is
+# required because Dapr Workflows are built on actors.
+#
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: agent-workflow
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: localhost:6379
+    - name: redisPassword
+      value: ""
+    - name: actorStateStore
+      value: "true"
